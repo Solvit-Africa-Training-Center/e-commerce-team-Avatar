@@ -28,7 +28,7 @@ from .utils import send_otp_email, verify_otp
     responses={201: dict, 400: dict}
 )
 class RegisterView(APIView):
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [AllowAny]
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -49,6 +49,7 @@ class RegisterView(APIView):
             )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+
 # -------------------------------
 # OTP Verification View
 # -------------------------------
@@ -58,7 +59,7 @@ class RegisterView(APIView):
     responses={200: dict, 400: dict, 404: dict}
 )
 class VerifyOTPView(APIView):
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [AllowAny]
 
     def post(self, request):
         serializer = VerifyOTPSerializer(data=request.data)
@@ -81,6 +82,7 @@ class VerifyOTPView(APIView):
         except User.DoesNotExist:
             return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
 
+
 # -------------------------------
 # User Location View
 # -------------------------------
@@ -89,7 +91,7 @@ class VerifyOTPView(APIView):
     responses={200: LocationSerializer, 201: LocationSerializer, 400: dict}
 )
 class UserLocationView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request):
         location = request.user.locations.first()
@@ -108,6 +110,7 @@ class UserLocationView(APIView):
             return Response(serializer.data, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+
 # -------------------------------
 # Seller Profile View
 # -------------------------------
@@ -116,7 +119,7 @@ class UserLocationView(APIView):
     responses={200: SellerProfileSerializer, 400: dict}
 )
 class SellerProfileView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request):
         if request.user.role != 'seller':
@@ -139,12 +142,14 @@ class SellerProfileView(APIView):
             return Response(serializer.data, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+
 # -------------------------------
-# Login / Logout / Token Refresh Views (from upstream)
+# Login / Logout / Token Refresh Views
 # -------------------------------
 @extend_schema(tags=["Authentication"])
 class UserLoginAPIView(APIView):
     permission_classes = (AllowAny,)
+    serializer_class = UserLoginSerializer
 
     def post(self, request, *args, **kwargs):
         serializer = UserLoginSerializer(data=request.data)
@@ -158,7 +163,11 @@ class UserLoginAPIView(APIView):
         }
         return Response(user_data, status=status.HTTP_200_OK)
 
-@extend_schema(tags=["Authentication"], responses={205: dict, 400: dict, 401: dict})
+
+@extend_schema(
+    tags=["Authentication"],
+    responses={205: dict, 400: dict, 401: dict}
+)
 class UserLogoutAPIView(APIView):
     permission_classes = (IsAuthenticated,)
 
@@ -170,20 +179,23 @@ class UserLogoutAPIView(APIView):
                                 status=status.HTTP_400_BAD_REQUEST)
 
             access_token_str = auth_header.split(" ")[1]
-            AccessToken(access_token_str)  # validate
+            access_token = AccessToken(access_token_str)
 
+            # Blacklist the access token if it exists
             outstanding_qs = OutstandingToken.objects.filter(token=access_token_str)
-            if outstanding_qs.exists():
-                for token in outstanding_qs:
-                    BlacklistedToken.objects.get_or_create(token=token)
+            for token in outstanding_qs:
+                BlacklistedToken.objects.get_or_create(token=token)
 
+            # Blacklist all outstanding refresh tokens for this user
             user_tokens = OutstandingToken.objects.filter(user=request.user)
             for token in user_tokens:
                 BlacklistedToken.objects.get_or_create(token=token)
 
             return Response({"detail": "Successfully logged out."}, status=status.HTTP_205_RESET_CONTENT)
+
         except Exception as e:
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
 
 @extend_schema(tags=["Authentication"])
 class TokenRefreshView(SimpleJWTTokenRefreshView):

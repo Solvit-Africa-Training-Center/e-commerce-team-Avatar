@@ -92,7 +92,7 @@ class LocationSerializer(serializers.ModelSerializer):
 
 
 # -------------------------------
-# User Login Serializer (from upstream)
+# User Login Serializer
 # -------------------------------
 class UserLoginSerializer(serializers.Serializer):
     email = serializers.CharField()
