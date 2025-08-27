@@ -7,7 +7,6 @@ pyproject.toml
 *.pyc
 env/
 
-.env
 __pycache__/
 *.pyc
 
@@ -20,3 +19,5 @@ __pycache__/
 !*/migrations/__init__.py
 !*/migrations/__init__.py
 
+config.bat
+node_modules
